@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>老陈家常菜 · 扫码点餐</title>
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- 04号桌的订单，从来没有人取过。 -->
+<!-- 如果你在看这里：她不在大堂。 -->
+<div id="phone">
+  <div id="screen">
+
+    <!-- 锁屏 -->
+    <section id="lock">
+      <div class="lock-wall"></div>
+      <div class="lock-top">
+        <div class="lock-date" id="lockDate"></div>
+        <div class="lock-time" id="lockTime"></div>
+      </div>
+      <div class="lock-notes" id="lockNotes"></div>
+      <div class="lock-hint">轻点通知打开 · 建议佩戴耳机 · 夜间游玩效果更佳</div>
+    </section>
+
+    <!-- 小程序启动页 -->
+    <section id="splash" hidden>
+      <div class="splash-logo"><img src="img/logo.png" alt=""></div>
+      <div class="splash-name">老陈家常菜</div>
+      <div class="splash-dots"><i></i><i></i><i></i></div>
+    </section>
+
+    <!-- 小程序主体 -->
+    <section id="app" hidden>
+      <header class="navbar main-nav">
+        <div class="nav-title" id="navTitle">老陈家常菜</div>
+        <div class="capsule"><span data-act="more"><b></b><b></b><b></b></span><i class="sep"></i><span data-act="close"><em></em></span></div>
+      </header>
+      <main id="pages">
+        <div class="page" id="page-order"></div>
+        <div class="page" id="page-orders"></div>
+        <div class="page" id="page-mine"></div>
+      </main>
+      <nav class="tabbar" id="tabbar"></nav>
+    </section>
+
+    <div id="layer"></div>
+    <div id="fx-vig"></div>
+    <div id="fx-frost"></div>
+    <div id="fx-flash"></div>
+    <div id="jump"><img src="img/jumpscare.png" alt=""></div>
+    <div id="pushbanner"></div>
+    <div id="toast"></div>
+    <section id="ending" hidden></section>
+    <div class="home-ind"></div>
+  </div>
+  <div id="statusbar">
+    <span class="sb-time" id="sbTime">00:13</span>
+    <span class="sb-right">
+      <svg viewBox="0 0 18 12" class="sb-sig"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg>
+      <span class="sb-net">4G</span>
+      <span class="sb-bat"><i id="sbBat"></i></span>
+    </span>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
