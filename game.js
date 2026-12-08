@@ -19,6 +19,9 @@ function daysSince() {
   const t = new Date(); t.setHours(0, 0, 0, 0);
   return Math.max(1, Math.round((t - new Date(2025, 10, 17)) / 864e5));
 }
+const nm = () => S.name ? S.name + '，' : '';
+const fillName = t => String(t).replace(/\{n\}/g, nm());
+function vibe(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { } }
 function stars(n) { return '★'.repeat(n) + '<span style="color:#ddd">' + '★'.repeat(5 - n) + '</span>'; }
 
 /* ---------- 存档 ---------- */
@@ -28,7 +31,7 @@ const DEF = {
   stage: 0, beat: 0, cart: {}, order: null, chat: [], unread: 0, opts: [], step: null,
   hallHaunted: false, camUnlocked: false, freezerSeen: false, sawAcrostic: false, sawLicense: false,
   diners: 1, dinerBumped: false, ending: null, wrongPwd: 0, camHint: false, started: false,
-  addrFails: 0, muted: false, tableReady: false, newReview: false, logoTaps: 0, jumpDone: false
+  addrFails: 0, muted: false, tableReady: false, newReview: false, logoTaps: 0, jumpDone: false, name: '', seen: {}, leftStage: -1
 };
 const fresh = () => JSON.parse(JSON.stringify(DEF));
 let S = (() => {
@@ -39,7 +42,7 @@ function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } cat
 function getEndings() { try { return JSON.parse(localStorage.getItem(END_KEY) || '[]'); } catch (e) { return []; } }
 function addEnding(x) { const a = getEndings(); if (!a.includes(x)) a.push(x); try { localStorage.setItem(END_KEY, JSON.stringify(a)); } catch (e) { } }
 
-const UI = { tab: 'order', sub: 'menu', cat: 'hot', subs: [], chatEl: null, camEl: null, dialEl: null, call: null, typing: false, appOpen: false, loops: false };
+const UI = { lastAct: Date.now(), vcOpen: false, tab: 'order', sub: 'menu', cat: 'hot', subs: [], chatEl: null, camEl: null, dialEl: null, call: null, typing: false, appOpen: false, loops: false };
 
 /* ---------- 数据 ---------- */
 const CATS = [
@@ -104,6 +107,9 @@ const ICON = {
   info: `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5" stroke-linecap="round"/></svg>`,
   reset: `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg>`,
   phone: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>`,
+  vcam: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h8A2.5 2.5 0 0 1 16 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 16.5z"/><path d="M17 10l4.5-3v10L17 14z"/></svg>`,
+  mic: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>`,
+  flip: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg>`,
   lock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>`,
 };
 
@@ -179,6 +185,36 @@ const AU = {
     this.tone(45, 1, { vol: .5, slide: -20 });
   },
   ringback() { this.tone(450, 1, { vol: .08 }); },
+  ring() { [659.3, 784, 987.8, 784].forEach((f, i) => this.tone(f, .3, { vol: .07, at: i * .17, type: 'triangle' })); },
+  heart(n = 1) { for (let i = 0; i < n; i++) { const at = i * .82; this.tone(58, .16, { vol: .5, at, slide: -18 }); this.tone(52, .2, { vol: .36, at: at + .2, slide: -16 }); } },
+  breathe(n = 3) {
+    const c = this.ctx; if (!c) return;
+    for (let i = 0; i < n; i++) [[0, 1.0, 900, .1], [1.1, .9, 520, .08]].forEach(([off, dur, f, v]) => {
+      const t = c.currentTime + i * 2.1 + off; const s = c.createBufferSource(); s.buffer = this.nbuf;
+      const fl = c.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = .7;
+      const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + dur * .45); g.gain.linearRampToValueAtTime(0, t + dur);
+      s.connect(fl); fl.connect(g); g.connect(this.out); s.start(t, Math.random()); s.stop(t + dur + .05);
+    });
+  },
+  shutter() { this.noise(.05, { vol: .5, f: 3000, q: .5 }); this.noise(.07, { vol: .4, f: 1800, q: .5, at: .09 }); },
+  // 走调、越来越慢的八音盒《生日快乐》
+  musicBox(rate = 1, vol = .07) {
+    const c = this.ctx; if (!c) return 0;
+    const N = { G4: 392, A4: 440, B4: 493.9, C5: 523.3, D5: 587.3, E5: 659.3, F5: 698.5, G5: 784 };
+    const song = [['G4', .75], ['G4', .25], ['A4', 1], ['G4', 1], ['C5', 1], ['B4', 2], ['G4', .75], ['G4', .25], ['A4', 1], ['G4', 1], ['D5', 1], ['C5', 2], ['G4', .75], ['G4', .25], ['G5', 1], ['E5', 1], ['C5', 1], ['B4', 1], ['A4', 2.5], ['F5', .75], ['F5', .25], ['E5', 1], ['C5', 1], ['D5', 1], ['C5', 3]];
+    const beat = .5 / rate; let t = c.currentTime + .1;
+    song.forEach(([n, d], i) => {
+      const f = N[n] * Math.pow(2, (Math.random() * 36 - 18) / 1200) * (1 - i * .003);
+      [1, 2.76, 5.4].forEach((m, k) => {
+        const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f * m;
+        const g = c.createGain(); const v = vol * [1, .35, .12][k];
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .005); g.gain.exponentialRampToValueAtTime(.0001, t + 1.6 / (k + 1));
+        o.connect(g); g.connect(this.out); o.start(t); o.stop(t + 1.7);
+      });
+      t += d * beat * (1 + i * .014);
+    });
+    return (t - c.currentTime) * 1000;
+  },
   beep() { this.tone(950, .14, { vol: .07, type: 'square' }); },
   key(d) {
     const F = { 1: [697, 1209], 2: [697, 1336], 3: [697, 1477], 4: [770, 1209], 5: [770, 1336], 6: [770, 1477], 7: [852, 1209], 8: [852, 1336], 9: [852, 1477], '*': [941, 1209], 0: [941, 1336], '#': [941, 1477] }[d];
@@ -247,7 +283,7 @@ function closeSub(el) {
   if (el._onClose) el._onClose();
   updateSB();
 }
-function closeAllSubs() { [...UI.subs].reverse().forEach(s => closeSub(s)); $$('#layer > div:not(.sub)').forEach(x => x.remove()); }
+function closeAllSubs() { [...UI.subs].reverse().forEach(s => closeSub(s)); if (UI.vcAbort) UI.vcAbort(); UI.pvOpen = false; $$('#layer > div:not(.sub)').forEach(x => x.remove()); }
 function viewer(src, cap = '') {
   const v = document.createElement('div'); v.className = 'viewer';
   v.innerHTML = `<img src="${src}"><p>${cap}</p>`;
@@ -279,7 +315,7 @@ function hintText() {
   if (S.stage === 0) return '先随便点几道菜，下个单试试。';
   if (S.beat <= 1) return '有人在客服里找你：「我的」→「联系客服」。';
   if (S.beat <= 3) return '去「我的」→「明厨亮灶」，在大堂（CH02）多停留几秒，然后回到客服回答她。';
-  if (S.beat === 4) return '点餐页左侧最下面的「小满推荐」，把四道菜描述里红色的字连起来读，然后在客服里回答她。';
+  if (S.beat === 4) return '点餐页左侧最下面的「小满推荐」，把四道菜描述里红色的字连起来读，然后在客服里回答她。她发来的照片也是线索。';
   if (!S.camUnlocked) return '冷库通道（CH03）的密码是 4 位数字：小满的生日（月月日日）。翻翻「评价」或「优惠券」。';
   return '两条路：报警需要准确门牌号（点餐页「商家」→「营业资质」）；或者……亲自去 04 号桌。';
 }
@@ -314,7 +350,7 @@ function renderLockNotes() {
     n.push(['wx', '服务通知', '现在', '老陈家常菜：您在 04 号桌的订单已出餐，请尽快取用。取餐号 A013']);
     n.push(['wx', '服务通知', '00:13', '老陈家常菜：您有 1 笔订单待取餐，金额 ¥0.00']);
   } else {
-    n.push(['shop', '小满', '现在', S.stage >= 3 ? '你不要走。' : '你还在吗？']);
+    n.push(['shop', '小满', '现在', S.stage >= 3 ? nm() + '你不要走。' : nm() + '你还在吗？']);
     n.push(['wx', '服务通知', '00:13', '老陈家常菜：您的订单已出餐，请到 04 号桌取餐。']);
   }
   $('#lockNotes').innerHTML = n.map(x => noteHTML(...x)).join('');
@@ -327,7 +363,7 @@ function showLock() {
 let opening = false;
 async function openMini() {
   if (opening || UI.appOpen) return; opening = true;
-  AU.init(); AU.click();
+  AU.init(); AU.click(); immersive();
   $('#lock').hidden = true; $('#splash').hidden = false; updateSB();
   await wait(1500);
   $('#splash').hidden = true; $('#app').hidden = false; UI.appOpen = true; opening = false; updateSB();
@@ -336,16 +372,22 @@ async function openMini() {
   if (!S.started) { S.started = true; save(); welcome(); }
   else if (S.step) runStep(S.step);
   if (S.order && S.stage === 0) progressOrder();
+  if (S.beat >= 4 && !S.seen.photoSent && !S.ending) setTimeout(() => { if (!S.seen.photoSent) runStep('photo'); }, 12000);
+  if (S.camUnlocked && !S.seen.vc && !S.ending && S.step !== 'door') setTimeout(() => runStep('vcRetry'), 6000);
   startLoops();
+}
+function immersive() {
+  try { if (matchMedia('(max-width:520px)').matches && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { }); } catch (e) { }
+  try { if (navigator.wakeLock && !UI.wake) navigator.wakeLock.request('screen').then(l => { UI.wake = l; l.addEventListener('release', () => UI.wake = null); }).catch(() => { }); } catch (e) { }
 }
 function closeMini() {
   closeAllSubs(); hangup(); UI.appOpen = false; showLock(); AU.setHum(.02);
   if (S.stage >= 1 && !S.ending) setTimeout(() => { if (!UI.appOpen) { AU.ding(); renderLockNotes(); } }, 2200);
 }
 function welcome() {
-  const w = sheet(`<div class="welcome"><div class="wl"><img src="img/logo.png"></div><h3>欢迎光临 老陈家常菜</h3><p>您已扫码 · <b style="color:#111">04 号桌</b> · 堂食</p><p class="last">上次光临：2025-11-17 23:41</p><p style="margin-top:14px;color:#333">请选择用餐人数</p><div class="pax">${[1, 2, 3, 4].map(n => `<button class="${n === 1 ? 'on' : ''}" data-n="${n}">${n}</button>`).join('')}</div><button class="btn-main" id="wlGo">开始点餐</button></div>`);
+  const w = sheet(`<div class="welcome"><div class="wl"><img src="img/logo.png"></div><h3>欢迎光临 老陈家常菜</h3><p>您已扫码 · <b style="color:#111">04 号桌</b> · 堂食</p><p class="last">上次光临：2025-11-17 23:41</p><input class="wl-name" id="wlName" placeholder="取餐称呼（选填，叫号用），如：小李" maxlength="8"><p style="margin-top:14px;color:#333">请选择用餐人数</p><div class="pax">${[1, 2, 3, 4].map(n => `<button class="${n === 1 ? 'on' : ''}" data-n="${n}">${n}</button>`).join('')}</div><button class="btn-main" id="wlGo">开始点餐</button></div>`);
   $$('.pax button', w).forEach(b => b.onclick = () => { $$('.pax button', w).forEach(x => x.classList.remove('on')); b.classList.add('on'); S.diners = +b.dataset.n; AU.click(); });
-  $('#wlGo', w).onclick = () => { w.close(); save(); renderOrderPage(); };
+  $('#wlGo', w).onclick = () => { S.name = $('#wlName', w).value.replace(/[\s<>&"'{}]/g, '').slice(0, 8); w.close(); save(); renderOrderPage(); };
 }
 
 /* =========================================================
@@ -399,10 +441,15 @@ const EVENTS = [
   { min: 2, fn: () => { if (S.dinerBumped) return; S.dinerBumped = true; S.diners++; save(); const d = $('.diners'); if (d) { d.textContent = `用餐人数 ${S.diners} 人`; d.classList.add('bump'); } toast('有人加入了 04 号桌'); AU.sting(); } },
   { min: 2, fn: () => push('服务通知', '老陈家常菜：您的订单已出餐，请到 04 号桌取餐。', null, { icon: 'wx' }) },
   { min: 3, fn: () => fxFlash('好冷') },
+  { min: 2, fn: () => subliminal(pick(['jump_cctv', 'jump_photo'])) },
+  { min: 3, fn: () => { toast('⚠ 手机温度过低<br>部分功能可能受限', 2600); vibe(120); } },
   { min: 3, fn: () => { AU.knock(pick([2, 3])); shiver(); } },
   { min: 4, fn: () => { const t = $('#navTitle'); t.textContent = '小满家常菜'; AU.glitch(); setTimeout(() => t.textContent = '老陈家常菜', 1400); } },
 ];
+function subliminal(img) { const f = $('#fx-sub'); f.style.backgroundImage = `url(${IMG(img)})`; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); AU.noise(.08, { vol: .12, f: 2500 }); }
 function dreadTick() {
+  if (UI.appOpen && !S.ending && S.stage >= 3 && !S.seen.behind && !UI.vcOpen && !UI.call && !UI.pvOpen && $('#ending').hidden && Date.now() - UI.lastAct > 45000) return behindScare();
+  if (UI.vcOpen || UI.pvOpen) return;
   if (!UI.appOpen || S.ending || S.stage < 1 || UI.call || !$('#ending').hidden) return;
   if (Math.random() > [0, .35, .5, .6, .7][S.stage]) return;
   pick(EVENTS.filter(e => e.min <= S.stage)).fn();
@@ -620,7 +667,7 @@ function odHTML(which) {
   ${canPick ? `<button class="btn-main" style="margin:16px 0 0;width:100%" data-pickup>确认取餐</button>` : ''}</div>
   <div class="co-card">${o.items.map(i => `<div class="co-item"><span>${i.name} ×${i.q}</span><span>¥${i.price}</span></div>`).join('')}</div>
   <div class="co-card"><div class="kv"><span>桌号</span><span>04 号桌（堂食）</span></div><div class="kv"><span>下单时间</span><span>${fmtD(d)} ${fmtT(d)}</span></div>
-  <div class="kv"><span>用餐人数</span><span>${S.diners} 人</span></div><div class="kv"><span>备注</span><span class="${which === 'today' ? 'red' : ''}">${esc(o.note || '无')}</span></div>
+  <div class="kv"><span>取餐人</span><span>${esc(S.name || '微信用户')}</span></div><div class="kv"><span>用餐人数</span><span>${S.diners} 人</span></div><div class="kv"><span>备注</span><span class="${which === 'today' ? 'red' : ''}">${esc(o.note || '无')}</span></div>
   <div class="kv"><span>下单设备</span><span>${o.device}</span></div><div class="kv"><span>支付</span><span>餐后付款 · ¥${o.total}.00</span></div></div>`;
 }
 function openOrderDetail(which) {
@@ -671,7 +718,7 @@ function renderHistory() {
 function renderMine() {
   const p = $('#page-mine');
   p.innerHTML = `<div class="scroll" style="flex:1">
-  <div class="me-head"><div class="me-av">${ICON.user}</div><div><div class="me-name">微信用户</div><div class="me-lv">老顾客 · 第 ${daysSince() + 1} 次光临 04 号桌</div></div></div>
+  <div class="me-head"><div class="me-av">${ICON.user}</div><div><div class="me-name">${esc(S.name || '微信用户')}</div><div class="me-lv">老顾客 · 第 ${daysSince() + 1} 次光临 04 号桌</div></div></div>
   <div class="me-grid"><div data-go="orders"><b>${daysSince() + 1 + (S.order ? 1 : 0)}</b>订单</div><div data-go="coupon"><b>2</b>优惠券</div><div><b>0</b>积分</div><div><b>0.00</b>余额</div></div>
   <div class="blk">
     <div class="row" data-go="cam">${ICON.cam}<span class="v">明厨亮灶 · 后厨直播</span>${S.camHint ? '<span class="new">NEW</span>' : ''}<span class="live">LIVE</span><span class="arr">›</span></div>
@@ -702,6 +749,7 @@ function openLicense() {
   <p class="cam-tip" style="color:#999">证照信息由商家自行上传，扫码点餐服务由第三方提供</p>`);
 }
 function openCoupons() {
+  if (S.stage >= 2 && !S.ending && !UI.mbPlayed) { UI.mbPlayed = true; setTimeout(() => AU.musicBox(.9, .06), 600); }
   const el = openSub('我的优惠券', `
   <div class="coupon"><div class="l"><b>免费</b>长寿面</div><div class="r"><h4>生日专享 · 长寿面一碗</h4><p>仅限每年 <b style="color:#c0392b">06-08</b> 当天使用</p><p>「小满生日那天，全店每桌都送！」</p></div></div>
   <div class="coupon exp"><div class="l"><b>¥5</b>满30可用</div><div class="r"><h4>新客立减券</h4><p>已过期 · 2025-11-30</p></div></div>
@@ -741,6 +789,7 @@ function renderMsgs() {
     if (m.t - last > 5 * 60e3) h += `<div class="msg-time">${fmtT(new Date(m.t))}</div>`;
     last = m.t;
     if (m.who === 'sys') { h += `<div class="msg"><div class="bub sys">${esc(m.text)}</div></div>`; continue; }
+    if (m.img) { h += `<div class="msg">${avatarFor(m)}<div class="bub pic"><div class="msg-pic ${S.seen[m.img] ? '' : 'locked'}" data-photo="${m.img}"><img src="${IMG(m.img)}" alt="">${S.seen[m.img] ? '' : '<span>点击查看原图</span>'}</div></div></div>`; continue; }
     h += `<div class="msg ${m.who === 'me' ? 'me' : ''}">${avatarFor(m)}<div class="bub ${m.ghost ? 'ghost' : ''}">${esc(m.text)}</div></div>`;
   }
   const box = $('.msgs', UI.chatEl); box.innerHTML = h; box.scrollTop = box.scrollHeight;
@@ -764,6 +813,7 @@ function openChat() {
   if (!S.chat.length) S.chat.push({ who: 'sys', text: '老陈家常菜 · 在线客服', t: Date.now() });
   renderMsgs(); renderOpts(); updateTyping();
   $('.opts', el).onclick = e => { const b = e.target.closest('[data-o]'); if (b) chooseOpt(b.dataset.o); };
+  $('.msgs', el).onclick = e => { const p = e.target.closest('[data-photo]'); if (p) openPhoto(p.dataset.photo); };
   const inp = $('.chat-input input', el);
   const send = () => { const v = inp.value.trim(); if (!v) return; inp.value = ''; onUserText(v); };
   $('.chat-input button', el).onclick = send;
@@ -774,14 +824,15 @@ async function openChatFromPush() { if (!UI.appOpen) { await openMini(); await w
 async function say(lines, who = 'girl') {
   let first = true;
   for (let l of lines) {
-    let o = {}; if (typeof l === 'object') { o = l; l = l.text; }
+    let o = {}; if (typeof l === 'object') { o = l; l = l.text || ''; }
+    l = fillName(l);
     UI.typing = true; updateTyping();
-    await wait(o.delay != null ? o.delay : 500 + Math.min(2400, l.length * 85));
+    await wait(o.delay != null ? o.delay : o.img ? 1800 : 500 + Math.min(2400, l.length * 85));
     UI.typing = false;
-    chatPush({ who: o.who || who, text: l, ghost: o.ghost });
+    chatPush({ who: o.who || who, text: l, ghost: o.ghost, img: o.img });
     if (!UI.chatEl) {
       S.unread++; save(); updateBadges();
-      if (first) push(chatTitle(), l, openChatFromPush);
+      if (first) push(chatTitle(), o.img ? '[图片]' : l, openChatFromPush);
       first = false;
     } else AU.pop();
     if (o.fx) o.fx();
@@ -808,7 +859,11 @@ const STEP = {
   async intro() {
     await say(['（自动回复）您好，欢迎光临老陈家常菜～本店营业时间 10:00-22:00，祝您用餐愉快。'], 'shop');
     await wait(2600);
-    await say(['你点的菜做不了了。', '爸爸不在，我不会开火。']);
+    const h = new Date().getHours();
+    const lines = [`${nm()}你点的菜做不了了。`, '爸爸不在，我不会开火。'];
+    if (S.order && S.order.note) lines.push(`你在备注里写了「${S.order.note}」。`, '我都记下了。可是没人给你做了。');
+    lines.push(h >= 22 || h < 5 ? '这么晚了，你也睡不着吗？' : '现在外面是白天吗？这里一直是晚上。');
+    await say(lines);
     setOpts([{ id: 'who', label: '你是谁？' }, { id: 'dad', label: '你爸爸呢？' }]);
   },
   async who() {
@@ -843,6 +898,11 @@ const STEP = {
   async where() {
     await say(['我在一个很黑、很冷的地方。', '爸爸把我放进来，把门关上了。他说这里最安全，那些叔叔找不到我。', '我不知道怎么说这是哪里……', '我把想说的话写在菜单上了。', '你去「小满推荐」看看。']);
     S.beat = 4; save(); setStage(2);
+    setTimeout(() => { if (!S.seen.photoSent && !S.ending) runStep('photo'); }, 16000);
+  },
+  async photo() {
+    if (S.seen.photoSent) return; S.seen.photoSent = true; save();
+    await say(['我拍了一张给你看。', '闪光灯坏了，好黑。', { img: 'photo_freezer' }]);
   },
   async sawMenu() {
     if (S.beat !== 4) return;
@@ -860,8 +920,15 @@ const STEP = {
   },
   async door() {
     await wait(1800);
-    await say(['你看到门了吗？', '我就在里面。', { text: '我一直在敲门。你听见了吗？', fx: () => AU.knock(3) }, '门外面被锁上了，我推不开。', '你能叫人来帮我开门吗？']);
+    await say(['你看到门了吗？', '我就在里面。', { text: '{n}我一直在敲门。你听见了吗？', fx: () => { AU.knock(3); vibe([70, 520, 70, 520, 70]); } }]);
+    if (!S.seen.vc) { await wait(1400); await say(['你想看看我吗？']); await wait(900); if (await videoCall()) { await wait(1600); await say(['你看到我了。']); } }
+    await say(['门外面被锁上了，我推不开。', '你能叫人来帮我开门吗？']);
     setOpts([{ id: 'police', label: '我帮你报警' }, { id: 'table', label: '我去 04 号桌陪你' }]);
+  },
+  async vcRetry() {
+    if (S.seen.vc || S.ending) return;
+    await say(['你刚刚为什么挂掉？', '我还没让你看清楚。']); await wait(1200);
+    if (await videoCall()) { await wait(1600); await say(['你看到我了。']); }
   },
   async police() {
     await say(['……警察叔叔会来吗？', '爸爸说过，不能让别人知道我在这里。', '可是我好冷。', '你打吧。我等你。']);
@@ -944,7 +1011,13 @@ function showCam(k, jump) {
   img.style.visibility = ''; img.style.filter = ''; over.innerHTML = '';
   box.classList.toggle('green', k === 'h');
   AU.noise(.12, { vol: .08, f: 2000 });
-  if (k === 'k') { img.src = IMG('cam_kitchen'); panel.innerHTML = camInfoHTML(); }
+  if (k === 'k') {
+    img.src = IMG(S.stage >= 2 && S.ending !== 'A' ? 'cam_kitchen_2' : 'cam_kitchen'); panel.innerHTML = camInfoHTML();
+    if (S.stage >= 2 && !S.seen.kitchenFace && !S.ending) UI.camT = setTimeout(() => {
+      if (UI.cam !== 'k' || !UI.camEl) return; S.seen.kitchenFace = true; save();
+      over.innerHTML = `<div class="osd" style="left:10px;top:28px;color:#ff4d4d">⚠ 冷库门 · 异常热源</div>`; AU.sting(); vibe(80);
+    }, 3200);
+  }
   if (k === 'h' && jump) {
     // 突脸：阶段3首次打开监控时，移动侦测自动切到大堂
     UI.camSaw = true; box.classList.remove('green');
@@ -953,19 +1026,21 @@ function showCam(k, jump) {
     AU.beep(); setTimeout(() => AU.beep(), 300);
     UI.camT = setTimeout(() => {
       if (UI.cam !== 'h' || !UI.camEl) return;
-      img.src = IMG('cam_hall_2'); cctvGlitch();
+      img.src = IMG('cam_hall_3'); cctvGlitch(); AU.heart(2);
+      over.innerHTML = `<div class="osd" style="left:10px;top:28px;color:#ff4d4d">⚠ 目标正在靠近镜头</div>`;
       UI.camT2 = setTimeout(() => {
         if (UI.cam !== 'h' || !UI.camEl) return;
         jumpScare();
         img.src = IMG('cam_hall'); over.innerHTML = `<div class="nosig">NO SIGNAL<small>CH02 信号中断</small></div>`;
         UI.camT = setTimeout(() => { if (UI.cam === 'h' && UI.camEl) showCam('f'); }, 1800);
-      }, 700);
+      }, 2300);
     }, 2600);
     return;
   }
   if (k === 'h') {
     UI.camSaw = true;
-    img.src = IMG(S.ending === 'B' ? 'cam_hall_bad' : (S.hallHaunted || S.tableReady) ? 'cam_hall_2' : 'cam_hall');
+    img.src = IMG(S.ending === 'B' ? 'cam_hall_bad' : S.ending === 'A' ? 'cam_hall' : S.tableReady ? 'cam_hall_2' : S.jumpDone ? 'cam_hall' : S.stage >= 2 ? 'cam_hall_3' : S.hallHaunted ? 'cam_hall_2' : 'cam_hall');
+    if (S.jumpDone && !S.ending && !S.tableReady) over.innerHTML = `<div class="osd" style="left:10px;top:28px;color:#ff4d4d">未检测到人员 · 04 号桌座椅已移动</div>`;
     panel.innerHTML = camInfoHTML();
     if (S.stage >= 1 && !S.hallHaunted) UI.camT = setTimeout(() => {
       if (UI.cam !== 'h' || !UI.camEl) return;
@@ -992,12 +1067,115 @@ function showCam(k, jump) {
     }
   }
 }
+// 通用跳脸：全屏贴脸 + 尖叫 + 震动
+function jump(img, { dur = 1150 } = {}) {
+  const j = $('#jump'); $('img', j).src = IMG(img);
+  j.classList.remove('go'); void j.offsetWidth; j.classList.add('go');
+  AU.scream(); vibe([90, 40, 260, 60, 120]);
+  return new Promise(r => setTimeout(() => { j.classList.remove('go'); r(); }, dur));
+}
 function jumpScare() {
   if (S.jumpDone) return; S.jumpDone = true; save();
-  const j = $('#jump'); j.classList.remove('go'); void j.offsetWidth; j.classList.add('go');
-  AU.scream(); if (navigator.vibrate) navigator.vibrate([90, 40, 260]);
-  setTimeout(() => j.classList.remove('go'), 1150);
+  jump('jump_cctv');
   if (!S.ending) setTimeout(() => queueSay(['你刚刚……看大堂了？', '不要看它。', '那不是我。']), 2600);
+}
+
+/* ---------- 照片：原图加载 → 跳脸 ---------- */
+function openPhoto(name) {
+  if (UI.pvOpen) return;
+  const scary = name === 'photo_freezer' && !S.seen[name];
+  const v = document.createElement('div'); v.className = 'pv';
+  v.innerHTML = `<div class="pv-top">${name === 'photo_behind' ? '刚刚拍摄 · 1.8MB' : '原图 · 2.4MB'}</div><img src="${IMG(name)}" alt=""><div class="pv-cap"></div><div class="pv-prog"></div>`;
+  $('#layer').appendChild(v); UI.pvOpen = true; $('#phone').classList.add('sb-light');
+  const img = $('img', v), prog = $('.pv-prog', v), cap = $('.pv-cap', v);
+  const close = () => { v.remove(); UI.pvOpen = false; updateSB(); if (UI.chatEl) renderMsgs(); };
+  if (!scary) {
+    S.seen[name] = true; save();
+    cap.textContent = name === 'photo_behind' ? '你别回头。' : name === 'jump_end' ? '合照 · 04 号桌' : '一天一道。';
+    v.onclick = close; return;
+  }
+  S.seen[name] = true; save();
+  const steps = [[0, 0], [400, 12], [900, 23], [1500, 37], [2700, 37], [3100, 58], [3600, 81], [4500, 81], [4900, 96], [5400, 99], [6600, 100]];
+  img.style.filter = 'blur(18px) brightness(.3)';
+  steps.forEach(([t, p]) => setTimeout(() => {
+    if (!v.isConnected) return;
+    prog.textContent = p < 100 ? `原图加载中 ${p}%` : '';
+    img.style.filter = `blur(${(18 * (1 - p / 100)).toFixed(1)}px) brightness(${(.3 + .7 * p / 100).toFixed(2)})`;
+  }, t));
+  setTimeout(() => { if (v.isConnected) { AU.setHum(humLevel() + .1); AU.breathe(1); } }, 6800);
+  setTimeout(async () => {
+    if (!v.isConnected) { S.seen[name] = false; save(); return; }
+    await jump('jump_photo', { dur: 1250 });
+    AU.setHum(humLevel());
+    cap.textContent = '（轻触关闭）'; v.onclick = close;
+    queueSay(['看到了吗？', '门上那些线，是我划的。', '一天一道。', `今天是第 ${daysSince()} 道。`]);
+  }, 8600);
+}
+
+/* ---------- “你身后” ---------- */
+function behindScare() {
+  if (S.seen.behind) return; S.seen.behind = true; save();
+  queueSay([{ text: '我看到你了。', delay: 1400 }, { img: 'photo_behind', fx: () => AU.breathe(2) }, '你在看手机。', { text: '你别回头。', fx: () => { AU.knock(1); vibe(200); } }]);
+}
+
+/* ---------- 视频通话：越凑越近 → 跳脸 ---------- */
+function videoCall() {
+  return new Promise(resolve => {
+    if (S.seen.vc || UI.vcOpen) return resolve(false);
+    const el = document.createElement('div'); el.className = 'vc';
+    $('#layer').appendChild(el); UI.vcOpen = true; $('#phone').classList.add('sb-light'); $('#pushbanner').classList.remove('in');
+    let declines = 0, ringT = null, done = false, slammed = false, timers = [];
+    const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+    const clear = () => { timers.forEach(clearTimeout); timers = []; clearInterval(ringT); };
+    const finish = () => { if (done) return; done = true; clear(); UI.vcAbort = null; S.seen.vc = true; save(); el.classList.add('out'); setTimeout(() => { el.remove(); UI.vcOpen = false; updateSB(); }, 400); resolve(true); };
+    UI.vcAbort = () => { if (done) return; done = true; clear(); UI.vcAbort = null; UI.vcOpen = false; el.remove(); resolve(false); };
+    const incoming = () => {
+      el.innerHTML = `<div class="vc-bg" style="background-image:url(${IMG('avatar_girl')})"></div>
+      <div class="vc-in"><div class="vc-av"><img src="${IMG('avatar_girl')}" alt=""></div><div class="vc-name">小满</div><div class="vc-sub">邀请你视频通话…</div></div>
+      <div class="vc-btns"><div><button class="vc-b red" data-a="no">${ICON.phone}</button><span>挂断</span></div><div><button class="vc-b green" data-a="yes">${ICON.vcam}</button><span>接听</span></div></div>`;
+      AU.ring(); vibe(400); ringT = setInterval(() => { AU.ring(); vibe(400); }, 1700);
+      $('[data-a=no]', el).onclick = () => {
+        declines++; clearInterval(ringT); AU.beep();
+        if (declines >= 2) { $('.vc-sub', el).textContent = '挂断失败 · 对方已接通'; AU.glitch(); later(connect, 1100); return; }
+        el.innerHTML = `<div class="vc-ended">已拒绝</div>`;
+        chatPush({ who: 'girl', text: '你为什么不接？' }); AU.pop();
+        later(incoming, 4200);
+      };
+      $('[data-a=yes]', el).onclick = () => { clearInterval(ringT); connect(); };
+    };
+    const connect = () => {
+      clear();
+      el.innerHTML = `<div class="vc-feed"><img class="vc-dark" src="${IMG('vc_dark')}" alt=""><img class="vc-face" src="${IMG('jump_vc')}" alt=""><canvas class="noise" width="144" height="256"></canvas></div>
+      <div class="vc-top"><div class="vc-t-name">小满</div><div class="vc-t-time">连接中…</div></div>
+      <div class="vc-self"><span>镜头已关闭</span></div><div class="vc-cap"></div>
+      <div class="vc-btns"><div><button class="vc-b gray">${ICON.mic}</button><span>静音</span></div><div><button class="vc-b red" data-a="end">${ICON.phone}</button><span>挂断</span></div><div><button class="vc-b gray">${ICON.flip}</button><span>翻转</span></div></div>`;
+      const cap = t => { const c = $('.vc-cap', el); if (c) c.textContent = fillName(t); };
+      const face = $('.vc-face', el), tm = $('.vc-t-time', el);
+      let fo = 0, fT = null;
+      const ramp = (to, ms = 2600) => { clearInterval(fT); const from = fo, t0 = Date.now(); fT = setInterval(() => { if (!face.isConnected) return clearInterval(fT); const k = Math.min(1, (Date.now() - t0) / ms); fo = from + (to - from) * k; face.style.opacity = fo.toFixed(3); if (k >= 1) clearInterval(fT); }, 50); };
+      const cv = $('.noise', el), cx = cv.getContext('2d'), idt = cx.createImageData(cv.width, cv.height);
+      const nz = () => { if (done || !cv.isConnected) return; const d = idt.data; for (let i = 0; i < d.length; i += 4) { const g = Math.random() * 255 | 0; d[i] = d[i + 1] = d[i + 2] = g; d[i + 3] = 255; } cx.putImageData(idt, 0, 0); setTimeout(nz, 50); }; nz();
+      const t0 = Date.now() + 1200;
+      later(() => { const tick2 = () => { if (done || !tm.isConnected) return; const s = Math.max(0, Math.floor((Date.now() - t0) / 1000)); tm.textContent = `00:${pad(s)}`; setTimeout(tick2, 500); }; tick2(); AU.breathe(4); }, 1200);
+      AU.setHum(humLevel() + .08);
+      const slam = async () => {
+        if (slammed || done) return; slammed = true; clear();
+        clearInterval(fT); face.style.opacity = '1';
+        await jump('jump_vc', { dur: 1300 });
+        AU.setHum(humLevel());
+        el.innerHTML = `<div class="vc-ended">通话已结束<br><small>${tm.textContent}</small></div>`;
+        later(finish, 1700);
+      };
+      $('[data-a=end]', el).onclick = () => { if (slammed) return; clear(); cap('你要走吗？'); AU.glitch(); ramp(.6, 400); later(slam, 900); };
+      later(() => cap('{n}你看得到我吗？'), 3200);
+      later(() => { cap('这里好黑。平板快没电了。'); AU.knock(2); }, 6400);
+      later(() => { cap('你靠近一点。'); ramp(.2); AU.heart(3); }, 9600);
+      later(() => { cap('再近一点……'); ramp(.42); AU.heart(4); }, 12800);
+      later(() => { cap(''); ramp(.66); AU.breathe(1); }, 16000);
+      later(slam, 18200);
+    };
+    incoming();
+  });
 }
 function cctvGlitch() { const c = UI.camEl && $('.cctv', UI.camEl); if (!c) return; c.classList.remove('glitching'); void c.offsetWidth; c.classList.add('glitching'); AU.glitch(); setTimeout(() => c.classList.remove('glitching'), 1000); }
 function pwdKey(k) {
@@ -1159,7 +1337,8 @@ async function playSeq(seq, cctv) {
       if (s.img) { img.style.backgroundImage = `url(${IMG(s.img)})`; await wait(50); img.classList.add('in'); }
       cur = s.img;
     }
-    if (s.fx) s.fx();
+    if (s.fx) await s.fx();
+    if (skip) break;
     txt.innerHTML = s.lines.map(l => `<p>${l}</p>`).join('');
     for (const p of $$('p', txt)) { if (skip) break; p.classList.add('in'); await wait(s.speed || 1800); }
     if (skip) break;
@@ -1180,18 +1359,21 @@ async function trueEnding() {
     { img: 'freezer_inside', lines: ['平板上停着一张还没提交的订单：', '04 号桌，长寿面 ×1。', '备注：谢谢你来接我。'] },
     { img: 'ending_true', lines: ['三天后，警方在城郊水库打捞起一辆沉没了一年多的面包车。', '驾驶座上的人，是陈国强。'] },
     { img: 'ending_true', lines: ['他没有丢下女儿。', '他只是，没能回来。'], hold: 2400 },
-    { img: null, lines: ['小满：门开了。', '小满：外面好亮。', '小满：爸爸来接我了。', '小满：谢谢你。'], speed: 1600, hold: 2400 },
+    { img: null, lines: ['小满：门开了。', '小满：外面好亮。', '小满：爸爸来接我了。', `小满：谢谢你${S.name ? '，' + S.name : ''}。`], speed: 1600, hold: 2400, fx: () => { AU.musicBox(.8, .05); } },
   ]);
   applyStage(true); showEndingCard('A');
 }
 async function badEnding() {
   if (S.ending) return;
   S.ending = 'B'; S.opts = []; S.newReview = true; S.diners = 2; addEnding('B');
-  S.chat.push({ who: 'girl', text: '你来了。', t: Date.now() }, { who: 'girl', text: '我们一起吃吧。', t: Date.now() });
+  S.chat.push({ who: 'girl', text: '你来了。', t: Date.now() }, { who: 'girl', text: '我们一起吃吧。', t: Date.now() }, { who: 'girl', text: '', img: 'jump_end', t: Date.now() }, { who: 'girl', text: '合照。以后你就一直陪着我啦。', t: Date.now() });
+  S.seen.jump_end = true;
   save(); closeAllSubs(); AU.setHum(.18); AU.sting();
   await playSeq([
-    { img: null, lines: ['取餐成功。'], hold: 1200 },
+    { img: null, lines: [`取餐成功${S.name ? '，' + S.name : ''}。`], hold: 1200 },
     { img: 'cam_hall_bad', lines: ['04 号桌 · 用餐人数：2', '祝您用餐愉快。'], fx: () => AU.knock(1) },
+    { img: 'cam_hall_bad', lines: ['小满：我们拍张合照吧。', '3', '2', '1'], speed: 950, hold: 300, fx: () => { AU.musicBox(1.1, .05); } },
+    { img: null, lines: [], hold: 200, fx: async () => { AU.shutter(); await jump('jump_end', { dur: 1500 }); } },
     { img: 'cam_hall_bad', lines: ['04 号桌的面，终于有人来吃了。', '小满再也不用一个人等了。'] },
     { img: null, lines: ['第二天早上，你的手机停在一个点餐页面。', '屏幕上的时间是 00:13。', '冷得像刚从冰柜里拿出来。'], hold: 2400 },
   ], true);
@@ -1202,10 +1384,10 @@ function showEndingCard(which) {
   const got = getEndings();
   const info = which === 'A'
     ? { en: 'ENDING A', name: '已 出 餐', img: 'ending_true', desc: '订单已完成，感谢您的光临。<br>老陈家常菜 · 本店已永久停业。' }
-    : { en: 'ENDING B', name: '同 桌', img: 'cam_hall_bad', desc: '04 号桌 · 用餐人数：2<br>小满再也不用一个人等了。' };
+    : { en: 'ENDING B', name: '同 桌', img: 'jump_end', desc: '04 号桌 · 用餐人数：2<br>小满再也不用一个人等了。' };
   const other = which === 'A' ? 'B' : 'A';
   const tip = got.includes(other) ? '你已解锁全部结局。谢谢你来接她。' : which === 'A' ? '还有一个结局：如果当时，你选择亲自去 04 号桌……' : '提示：有些门，不该由你自己去开。也许，你可以叫人来。';
-  E.innerHTML = `<div class="end-img in ${which === 'B' ? 'cctv-like' : ''}" style="background-image:url(${IMG(info.img)})"></div>
+  E.innerHTML = `<div class="end-img in" style="background-image:url(${IMG(info.img)})"></div>
   <div class="end-card"><div class="en">${info.en}</div><h2>${info.name}</h2><p>${info.desc}</p>
   <p style="color:#777;font-size:12px">已解锁结局 ${got.length}/2 · ${tip}</p>
   <button id="eRe">再玩一次</button><button id="eStay">留在小程序</button></div>`;
@@ -1221,7 +1403,17 @@ function boot() {
   bindCapsule($('#app'));
   showLock();
   setInterval(tick, 1000);
-  ['jumpscare', 'cam_hall_2', 'cam_freezer_2', 'cam_hall_bad', 'freezer_inside', 'ending_true', 'storefront_night', 'avatar_girl',
+  document.addEventListener('pointerdown', () => { UI.lastAct = Date.now(); }, true);
+  document.addEventListener('visibilitychange', () => {
+    if (S.ending || S.stage < 1) return;
+    if (document.hidden) { UI.hiddenAt = Date.now(); document.title = S.stage >= 3 ? '小满：你不要走' : '小满：你去哪了？'; return; }
+    document.title = '老陈家常菜 · 扫码点餐'; UI.lastAct = Date.now();
+    if (!UI.appOpen || Date.now() - (UI.hiddenAt || Date.now()) < 4000 || S.leftStage === S.stage) return;
+    S.leftStage = S.stage; save();
+    if (S.stage >= 3 && !S.seen.behind) behindScare();
+    else queueSay([`${nm()}你刚刚去哪了？`, '不要留我一个人。']);
+  });
+  ['jump_cctv', 'jump_photo', 'jump_vc', 'jump_end', 'vc_dark', 'photo_freezer', 'photo_behind', 'cam_hall_3', 'cam_kitchen_2', 'cam_hall_2', 'cam_freezer_2', 'cam_hall_bad', 'freezer_inside', 'ending_true', 'storefront_night', 'avatar_girl',
     'dish_hongshaorou_bad', 'dish_fanqie_bad', 'dish_mian_bad', 'dish_xueli_bad'].forEach(n => { const i = new Image(); i.src = IMG(n); });
   console.log('%c小满：你能看到我吗？', 'color:#c0392b;font-size:15px;font-weight:bold');
   console.log('%c（她不在大堂。）', 'color:#888');

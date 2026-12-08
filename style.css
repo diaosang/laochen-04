@@ -229,7 +229,7 @@ body.cold .me-head{background:linear-gradient(160deg,#4f6b77,#7d97a1)}
 
 /* ========== 子页面/弹层 ========== */
 #layer{position:absolute;inset:0;z-index:100;pointer-events:none}
-#layer>*{pointer-events:auto}
+#layer>*{pointer-events:auto;z-index:1}
 .sub{position:absolute;inset:0;display:flex;flex-direction:column;padding-top:46px;background:var(--bg);transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);box-shadow:-8px 0 24px rgba(0,0,0,.12)}
 .sub.in{transform:none}
 .sub.dark{background:#0b0b0b;color:#ddd}
@@ -493,3 +493,48 @@ body.colder #app{filter:saturate(.3) contrast(1.08) brightness(.93)}
 #jump.go img{animation:jumpZoom 1.15s cubic-bezier(.1,.9,.2,1) forwards}
 @keyframes jumpZoom{0%{transform:scale(2.3);filter:contrast(2) brightness(2.2)}12%{transform:scale(1.3);filter:contrast(1.5) brightness(1.2)}55%{filter:contrast(1.4)}60%{filter:invert(1)}66%{filter:contrast(1.7) brightness(.9)}100%{transform:scale(1.14)}}
 @keyframes jumpShake{0%{transform:translate(0,0)}25%{transform:translate(-7px,4px)}50%{transform:translate(6px,-5px)}75%{transform:translate(-4px,-3px)}}
+
+/* ========== v2：称呼 / 图片消息 / 照片加载 / 视频通话 / 潜意识闪脸 ========== */
+.wl-name{display:block;width:calc(100% - 32px);margin:14px 16px 0;height:40px;border-radius:8px;border:1px solid #e5e5e5;padding:0 12px;font-size:14px;outline:none;text-align:center;background:#fafafa}
+.wl-name:focus{border-color:var(--brand);background:#fff}
+.bub.pic{padding:0;background:transparent}
+.bub.pic::before{display:none}
+.msg-pic{position:relative;width:150px;border-radius:6px;overflow:hidden;cursor:pointer;background:#000}
+.msg-pic img{width:100%;display:block;aspect-ratio:4/3;object-fit:cover}
+.msg-pic.locked img{filter:blur(6px) brightness(.45)}
+.msg-pic span{position:absolute;left:0;right:0;bottom:7px;text-align:center;font-size:11px;color:#ddd;text-shadow:0 1px 3px #000}
+.pv{position:absolute;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
+.pv img{width:100%;max-height:76%;object-fit:contain;transition:filter .45s}
+.pv-top{position:absolute;top:58px;left:0;right:0;text-align:center;font-size:12px;color:#777}
+.pv-prog{position:absolute;bottom:78px;left:0;right:0;text-align:center;font-size:13px;color:#aaa;font-variant-numeric:tabular-nums}
+.pv-cap{color:#bbb;font-size:13px;margin-top:14px;padding:0 24px;text-align:center;min-height:18px}
+#fx-sub{position:absolute;inset:0;z-index:425;pointer-events:none;opacity:0;background:center/cover no-repeat;filter:grayscale(1) contrast(1.6)}
+#fx-sub.go{animation:subl .16s steps(1)}
+@keyframes subl{0%{opacity:.32}100%{opacity:0}}
+.vc{position:absolute;inset:0;background:#000;color:#fff;overflow:hidden}
+.vc.out{opacity:0;transition:opacity .4s}
+.vc-bg{position:absolute;inset:-40px;background:center/cover;filter:blur(28px) brightness(.32)}
+.vc-in{position:relative;margin-top:126px;text-align:center}
+.vc-av{width:96px;height:96px;border-radius:12px;overflow:hidden;margin:0 auto 14px;box-shadow:0 6px 30px rgba(0,0,0,.5)}
+.vc-av img{width:100%;height:100%;object-fit:cover}
+.vc-name{font-size:24px;font-weight:500}
+.vc-sub{font-size:14px;color:#bbb;margin-top:8px;animation:breath 1.6s infinite}
+.vc-btns{position:absolute;left:0;right:0;bottom:64px;display:flex;justify-content:space-around;padding:0 34px;z-index:3}
+.vc-btns>div{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;color:#ddd}
+.vc-b{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.vc-b svg{width:28px;height:28px;color:#fff}
+.vc-b.red{background:#fa5151}.vc-b.red svg{transform:rotate(135deg)}
+.vc-b.green{background:#07c160;animation:breath 1.2s infinite}
+.vc-b.gray{background:rgba(255,255,255,.16)}
+.vc-feed{position:absolute;inset:0;overflow:hidden;background:#000}
+.vc-feed img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vc-dark{animation:vcdrift 9s ease-in-out infinite alternate;filter:brightness(2.3) contrast(1.05) saturate(.7)}
+@keyframes vcdrift{to{transform:scale(1.12) translate(-8px,6px) rotate(.6deg)}}
+.vc-face{opacity:0;filter:brightness(1.3) contrast(1.2);transform:scale(1.1);mix-blend-mode:lighten}
+.vc-feed .noise{position:absolute;inset:0;width:100%;height:100%;opacity:.07;mix-blend-mode:screen;image-rendering:pixelated}
+.vc-top{position:absolute;top:58px;left:0;right:0;text-align:center;text-shadow:0 1px 4px #000;z-index:2}
+.vc-t-name{font-size:17px}.vc-t-time{font-size:13px;color:#ccc;margin-top:3px;font-variant-numeric:tabular-nums}
+.vc-self{position:absolute;right:12px;top:100px;width:84px;height:124px;border-radius:8px;background:#0c0c0c;border:1px solid #2b2b2b;display:flex;align-items:center;justify-content:center;font-size:11px;color:#555;z-index:2}
+.vc-cap{position:absolute;left:20px;right:20px;bottom:176px;text-align:center;font-size:17px;line-height:1.6;text-shadow:0 1px 6px #000,0 0 2px #000;min-height:28px;z-index:2}
+.vc-ended{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:16px;color:#bbb;line-height:2}
+#jump.go img{filter:contrast(1.35) brightness(1.08)}
